@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "name": "web-ifc-viewer-basic-example",
   "private": true,
   "type": "module",
@@ -43,4 +44,18 @@
     "ws": "^8.20.0"
   },
   "keywords": []
+=======
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module"
+>>>>>>> d056f9f65b46c5964e467f19c0506878b5ecc22a
 }
