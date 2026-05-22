@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BIM Viewer Pro — BCF Discussion</title>
+<style>
+  /* ─── RESET & BASE ────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100vh; overflow: hidden;
+    background: #0d1117;
+    font-family: 'JetBrains Mono', 'DM Mono', monospace, sans-serif;
+    font-size: 13px;
+  }
+
+  /* ─── APP LAYOUT ─────────────────────────────────────────── */
+  #app { display: flex; height: 100vh; position: relative; }
+
+  /* ─── VIEWPORT ───────────────────────────────────────────── */
+  #viewport {
+    flex: 1; position: relative; overflow: hidden;
+    cursor: crosshair; min-width: 0;
+  }
+  #canvas { display: block; width: 100%; height: 100%; }
+
+  /* Label layer for BIM subject labels */
+  #label-layer {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  /* Status bar bottom-left */
+  #status-bar {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(13,17,23,0.92);
+    border: 1px solid #21262d; border-radius: 4px;
+    padding: 5px 12px; color: #6e7681; font-size: 10px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+
+  /* Selected element info top-left */
+  #selected-info {
+    position: absolute; top: 12px; left: 12px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.35);
+    border-radius: 5px; padding: 5px 12px;
+    color: #00d4ff; font-size: 10px;
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  /* ─── BCF TOGGLE BUTTON ──────────────────────────────────── */
+  #bcf-toggle-btn {
+    position: absolute; top: 12px; right: 12px;
+    z-index: 200;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 16px;
+    background: rgba(13,17,23,0.92);
+    border: 1px solid #21262d;
+    border-radius: 8px;
+    color: #e6edf3; font-size: 11px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    transition: all 0.2s;
+    backdrop-filter: blur(4px);
+    letter-spacing: 0.05em;
+  }
+  #bcf-toggle-btn:hover { border-color: #00d4ff; color: #00d4ff; background: rgba(0,212,255,0.08); }
+  #bcf-toggle-btn.active { border-color: #00d4ff; color: #0d1117; background: #00d4ff; }
+  #bcf-toggle-btn .bcf-count {
+    background: rgba(0,212,255,0.2);
+    border: 1px solid rgba(0,212,255,0.4);
+    border-radius: 10px; padding: 1px 7px;
+    font-size: 10px; color: #00d4ff;
+    transition: all 0.2s;
+  }
+  #bcf-toggle-btn.active .bcf-count { background: rgba(13,17,23,0.3); color: #0d1117; border-color: rgba(13,17,23,0.3); }
+
+  /* ─── BIM LABEL (floating above objects) ─────────────────── */
+  .bim-label {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .bim-label-inner {
+    background: #0d1117; border: 1px solid #00d4ff;
+    border-radius: 6px; padding: 7px 12px;
+    min-width: 130px;
+    box-shadow: 0 0 16px rgba(0,212,255,0.3);
+  }
+  .bim-label-inner .lbl-title { color: #00d4ff; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+  .bim-label-inner .lbl-id    { color: #3a8abf; font-size: 9px; margin-top: 2px; }
+  .bim-label-inner .lbl-desc  { color: #8892a4; font-size: 10px; margin-top: 3px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .bim-label-pin { width: 1px; height: 16px; background: linear-gradient(to bottom, #00d4ff, transparent); margin: 0 auto; }
+
+  /* ─── BCF PANEL (fixed overlay) ──────────────────────────── */
+  #bcf-panel {
+    position: fixed; top: 0; right: 0;
+    width: 560px; height: 100vh;
+    z-index: 9500;
+    display: none; flex-direction: row;
+    background: #fff;
+    border-left: 1px solid #e5e7eb;
+    box-shadow: -6px 0 32px rgba(0,0,0,0.18);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    transform: translateX(560px);
+    opacity: 0;
+    transition: transform 0.38s cubic-bezier(.4,0,.2,1), opacity 0.32s ease;
+  }
+  #bcf-panel.open {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  /* ─── BCF SIDEBAR ─────────────────────────────────────────── */
+  #bcf-sidebar {
+    width: 240px; flex-shrink: 0;
+    border-right: 1px solid #f0f0f0;
+    display: flex; flex-direction: column;
+    background: #fafafa; height: 100%; overflow: hidden;
+  }
+  #bcf-sidebar-head {
+    padding: 16px 14px 12px;
+    border-bottom: 1px solid #f0f0f0;
+    background: #fff; flex-shrink: 0;
+  }
+  #bcf-sidebar-head-row {
+    display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 10px;
+  }
+  #bcf-sidebar-title {
+    font-size: 14px; font-weight: 800; color: #111;
+    letter-spacing: -0.01em;
+  }
+  #bcf-new-btn {
+    background: #111; color: #fff; border: none;
+    border-radius: 7px; padding: 5px 10px;
+    font-size: 11px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    font-family: inherit; transition: background 0.15s;
+  }
+  #bcf-new-btn:hover { background: #333; }
+  #bcf-close-btn {
+    background: none; border: none; cursor: pointer;
+    color: #9ca3af; font-size: 18px; line-height: 1;
+    padding: 4px 6px; border-radius: 6px; transition: all 0.15s;
+  }
+  #bcf-close-btn:hover { background: #f3f4f6; color: #374151; }
+  #bcf-search-wrap { position: relative; }
+  #bcf-search-ico {
+    position: absolute; left: 9px; top: 50%;
+    transform: translateY(-50%); opacity: 0.35; pointer-events: none;
+  }
+  #bcf-search-inp {
+    width: 100%; padding: 7px 10px 7px 28px;
+    border: 1px solid #e5e7eb; border-radius: 8px;
+    font-size: 12px; outline: none; background: #f9fafb;
+    font-family: inherit; transition: border-color 0.15s; color: #111;
+  }
+  #bcf-search-inp:focus { border-color: #2563eb; }
+  #bcf-subject-list {
+    flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  }
+  #bcf-subject-list::-webkit-scrollbar { width: 4px; }
+  #bcf-subject-list::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+  #bcf-user-footer {
+    padding: 10px 14px; border-top: 1px solid #f0f0f0;
+    background: #fff; display: flex; align-items: center;
+    gap: 9px; min-height: 50px; flex-shrink: 0;
+  }
+
+  /* ─── BCF CHAT ─────────────────────────────────────────────── */
+  #bcf-chat {
+    flex: 1; display: flex; flex-direction: column;
+    min-width: 0; height: 100%; overflow: hidden;
+  }
+  #bcf-chat-header {
+    padding: 14px 18px; border-bottom: 1px solid #f0f0f0;
+    background: #fff; display: flex; align-items: flex-start;
+    gap: 12px; flex-shrink: 0; min-height: 70px;
+  }
+  #bcf-msg-list {
+    flex: 1; overflow-y: auto;
+    padding: 14px 18px;
+    display: flex; flex-direction: column; gap: 2px;
+    overscroll-behavior: contain;
+  }
+  #bcf-msg-list::-webkit-scrollbar { width: 4px; }
+  #bcf-msg-list::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+  #bcf-reply-bar {
+    margin: 0 14px; padding: 8px 12px;
+    background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 8px; align-items: center; gap: 8px;
+    flex-shrink: 0; display: none;
+  }
+  #bcf-compose {
+    padding: 10px 14px 12px; border-top: 1px solid #f0f0f0;
+    background: #fff; flex-shrink: 0;
+  }
+  #bcf-compose-inner {
+    display: flex; gap: 8px; align-items: flex-end;
+    background: #f9fafb; border: 1.5px solid #e5e7eb;
+    border-radius: 12px; padding: 7px 9px 7px 13px;
+    transition: border-color 0.2s;
+  }
+  #bcf-compose-inner.focused { border-color: #2563eb; }
+  #bcf-compose-input {
+    flex: 1; border: none; outline: none; resize: none;
+    background: transparent; font-size: 13px; color: #111;
+    line-height: 1.5; max-height: 100px;
+    overflow-y: auto; font-family: inherit;
+  }
+  #bcf-send-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #e5e7eb; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.2s;
+  }
+  #bcf-compose-hint {
+    font-size: 10px; color: #bbb; margin-top: 4px; padding-left: 4px;
+  }
+
+  /* ─── SUBJECT CARD ───────────────────────────────────────── */
+  .bcf-subj-card {
+    display: flex; align-items: flex-start; gap: 10px;
+    width: 100%; padding: 10px 14px;
+    background: transparent; border: none;
+    border-left: 3px solid transparent;
+    cursor: pointer; text-align: left;
+    border-bottom: 1px solid #f3f4f6;
+    transition: all 0.22s cubic-bezier(.4,0,.2,1);
+    font-family: inherit; outline: none;
+    position: relative;
+  }
+  .bcf-subj-card:hover { background: #f0f7ff; border-left-color: #93c5fd; }
+  .bcf-subj-card.active {
+    background: linear-gradient(135deg,#dbeafe 0%,#eff6ff 100%);
+    border-left-color: #2563eb;
+    transform: scale(1.012);
+    box-shadow: 0 2px 14px rgba(37,99,235,.16);
+    padding: 13px 16px;
+  }
+
+  /* ─── BADGES ──────────────────────────────────────────────── */
+  .bcf-status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600;
+  }
+  .bcf-prio-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600;
+  }
+
+  /* ─── SCROLLBARS ──────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+
+  /* ─── ANIMATIONS ──────────────────────────────────────────── */
+  @keyframes bcfNavSlideUp   { from{opacity:0;transform:translateX(-50%) translateY(16px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+  @keyframes bcfNavSlideDown { from{opacity:1;transform:translateX(-50%) translateY(0)} to{opacity:0;transform:translateX(-50%) translateY(12px)} }
+  @keyframes bcfNavIcoPulse  { from{opacity:.55;transform:scale(.9)} to{opacity:1;transform:scale(1.1)} }
+  @keyframes bcfRingContract { 0%{transform:scale(2.4);opacity:.85} 65%{transform:scale(1);opacity:.75} 100%{transform:scale(.9);opacity:0} }
+  @keyframes bcfDotPop       { 0%{transform:scale(0);opacity:0} 45%{transform:scale(1.5);opacity:1} 70%{transform:scale(.9);opacity:1} 100%{transform:scale(1);opacity:0} }
+  @keyframes bcfLabelIn      { 0%{opacity:0;transform:scale(.82) translateY(8px)} 60%{opacity:1;transform:scale(1.04) translateY(-2px)} 100%{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes bcfLabelOut     { 0%{opacity:1;transform:scale(1) translateY(0)} 100%{opacity:0;transform:scale(.88) translateY(6px)} }
+  @keyframes bcfPillIn       { 0%{opacity:0;transform:scaleX(.5)} 70%{opacity:1;transform:scaleX(1.06)} 100%{opacity:1;transform:scaleX(1)} }
+  @keyframes bcfPinPulse     { 0%{box-shadow:0 0 0 0 rgba(37,99,235,0.7)} 70%{box-shadow:0 0 0 16px rgba(37,99,235,0)} 100%{box-shadow:0 0 0 0 rgba(37,99,235,0)} }
+  @keyframes welcomeFadeIn   { from{opacity:0;transform:scale(.97)} to{opacity:1;transform:scale(1)} }
+  @keyframes iconFloat       { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ═══ VIEWPORT ═════════════════════════════════════════ -->
+  <div id="viewport">
+    <canvas id="canvas"></canvas>
+    <div id="label-layer"></div>
+    <div id="status-bar">Cliquer sur un élément BIM pour le sélectionner</div>
+    <div id="selected-info"></div>
+
+    <!-- BCF toggle button top-right -->
+    <button id="bcf-toggle-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Sujets BCF
+      <span class="bcf-count" id="bcf-btn-count">0</span>
+    </button>
+  </div>
+
+  <!-- ═══ BCF PANEL (fixed overlay) ════════════════════════ -->
+  <div id="bcf-panel">
+    <!-- Sidebar -->
+    <div id="bcf-sidebar">
+      <div id="bcf-sidebar-head">
+        <div id="bcf-sidebar-head-row">
+          <span id="bcf-sidebar-title">Sujets BCF</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="bcf-new-btn">+ Nouveau</button>
+            <button id="bcf-close-btn" title="Fermer">×</button>
+          </div>
+        </div>
+        <div id="bcf-search-wrap">
+          <div id="bcf-search-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" width="13" height="13"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <input id="bcf-search-inp" type="text" placeholder="Rechercher un sujet..." />
+        </div>
+      </div>
+      <div id="bcf-subject-list"></div>
+      <div id="bcf-user-footer"></div>
+    </div>
+
+    <!-- Chat -->
+    <div id="bcf-chat">
+      <div id="bcf-chat-header"></div>
+      <div id="bcf-msg-list"></div>
+      <div id="bcf-reply-bar"></div>
+      <div id="bcf-compose">
+        <div id="bcf-compose-inner">
+          <textarea id="bcf-compose-input" rows="1" placeholder="Écrire un message..."></textarea>
+          <button id="bcf-send-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div id="bcf-compose-hint">Entrée pour envoyer · Shift+Entrée pour saut de ligne · Sync toutes les 4s</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   BIM VIEWER PRO + BCF DISCUSSION — Version fusionnée complète
+   Système highlight + flyTo + labels dynamiques + panel discussion
+   ═══════════════════════════════════════════════════════════════ */
+
+// ══════════════════════════════════════════════════════════════
+// 1. THREE.JS — RENDERER, SCÈNE, LUMIÈRES
+// ══════════════════════════════════════════════════════════════
+const canvas   = document.getElementById('canvas');
+const viewport = document.getElementById('viewport');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio || 1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1117);
+scene.fog        = new THREE.Fog(0x0d1117, 40, 100);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+camera.position.set(14, 10, 20);
+camera.lookAt(0, 2, 0);
+
+// Lumières
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+sun.position.set(12, 22, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 100;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -25;
+sun.shadow.camera.right = sun.shadow.camera.top  =  25;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x0d2233, 0x1a0d33, 0.35));
+
+// Sol + grille
+const floorMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x131820, roughness: 0.9, metalness: 0.1 })
+);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+scene.add(new THREE.GridHelper(60, 60, 0x1c2230, 0x1c2230));
+
+// ══════════════════════════════════════════════════════════════
+// 2. OBJETS BIM
+// ══════════════════════════════════════════════════════════════
+const selectableObjects = [];
+const originalMaterials = new Map(); // uuid → { color, emissive, emissiveIntensity }
+
+function makeMat(color, roughness = 0.7, metalness = 0.1) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function addBimObject(geometry, material, position, name, expressId) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData = { name, expressId, isBimObject: true };
+  originalMaterials.set(mesh.uuid, {
+    color: material.color.clone(),
+    emissive: material.emissive.clone(),
+    emissiveIntensity: material.emissiveIntensity
+  });
+  scene.add(mesh);
+  selectableObjects.push(mesh);
+  return mesh;
+}
+
+// Modèle BIM de démonstration
+const bimDefs = [
+  { geo: new THREE.BoxGeometry(8, 0.35, 6),          mat: makeMat(0x1e2a38),         pos: [0, 0.17, 0],      name: 'Dalle RDC',             id: 'SLAB-B00-001' },
+  { geo: new THREE.BoxGeometry(0.3, 4, 6),            mat: makeMat(0x2a3a4a),         pos: [-3.85, 2.35, 0],  name: 'Mur Porteur Ouest',     id: 'WALL-B00-001' },
+  { geo: new THREE.BoxGeometry(0.3, 4, 6),            mat: makeMat(0x2a3a4a),         pos: [3.85, 2.35, 0],   name: 'Mur Porteur Est',       id: 'WALL-B00-002' },
+  { geo: new THREE.BoxGeometry(8, 0.3, 6),            mat: makeMat(0x223344),         pos: [0, 4.5, 0],       name: 'Toiture Principale',    id: 'ROOF-B00-001' },
+  { geo: new THREE.BoxGeometry(1.4, 2.5, 0.15),       mat: makeMat(0x1a2d3f),         pos: [0, 1.6, 3.07],    name: "Porte d'entrée",        id: 'DOOR-B00-001' },
+  { geo: new THREE.BoxGeometry(1.2, 1.1, 0.15),       mat: makeMat(0x0d3355, 0.1, 0.3), pos: [-2, 2.8, 3.07], name: 'Fenêtre Façade N1',     id: 'WIN-B00-001'  },
+  { geo: new THREE.BoxGeometry(1.2, 1.1, 0.15),       mat: makeMat(0x0d3355, 0.1, 0.3), pos: [2, 2.8, 3.07],  name: 'Fenêtre Façade N2',     id: 'WIN-B00-002'  },
+  { geo: new THREE.BoxGeometry(0.35, 4, 0.35),        mat: makeMat(0x3a4a5a),         pos: [-3.85, 2.35, 3.1],name: 'Poteau NW',             id: 'COL-B00-001'  },
+  { geo: new THREE.BoxGeometry(0.35, 4, 0.35),        mat: makeMat(0x3a4a5a),         pos: [3.85, 2.35, 3.1], name: 'Poteau NE',             id: 'COL-B00-002'  },
+  { geo: new THREE.BoxGeometry(4, 4, 4),               mat: makeMat(0x1e2838),         pos: [9, 2.35, 0],      name: 'Bâtiment Annexe A',     id: 'BLDG-A01-001' },
+  { geo: new THREE.BoxGeometry(4, 0.25, 4),            mat: makeMat(0x2a1a1a),         pos: [9, 4.6, 0],       name: 'Toiture Annexe A',      id: 'ROOF-A01-001' },
+  { geo: new THREE.CylinderGeometry(0.3, 0.3, 5, 12), mat: makeMat(0x3a4a5a),         pos: [6.5, 2.5, 4],     name: 'Poteau Circulaire 1',   id: 'COL-A01-001'  },
+  { geo: new THREE.CylinderGeometry(0.3, 0.3, 5, 12), mat: makeMat(0x3a4a5a),         pos: [11.5, 2.5, 4],    name: 'Poteau Circulaire 2',   id: 'COL-A01-002'  },
+  { geo: new THREE.BoxGeometry(6, 0.2, 1.2),           mat: makeMat(0x253545),         pos: [4.5, 0.1, 7],     name: 'Passerelle Principale', id: 'WALK-001'     },
+  { geo: new THREE.BoxGeometry(2.5, 3, 2.5),           mat: makeMat(0x1e2a38),         pos: [-7, 1.7, 0],      name: 'Local Technique',       id: 'ROOM-T01-001' },
+];
+bimDefs.forEach(d => addBimObject(d.geo, d.mat, d.pos, d.name, d.id));
+
+// ══════════════════════════════════════════════════════════════
+// 3. HIGHLIGHT
+// ══════════════════════════════════════════════════════════════
+const HIGHLIGHT_COLOR    = new THREE.Color(0x0088ff);
+const HIGHLIGHT_EMISSIVE = new THREE.Color(0x003366);
+let currentHighlighted   = null;
+
+function setHighlight(obj) {
+  if (currentHighlighted && currentHighlighted !== obj) restoreOrigMat(currentHighlighted);
+  if (obj) {
+    obj.material.color.copy(HIGHLIGHT_COLOR);
+    obj.material.emissive.copy(HIGHLIGHT_EMISSIVE);
+    obj.material.emissiveIntensity = 1.0;
+  }
+  currentHighlighted = obj;
+}
+
+function restoreOrigMat(obj) {
+  const orig = originalMaterials.get(obj.uuid);
+  if (!orig) return;
+  obj.material.color.copy(orig.color);
+  obj.material.emissive.copy(orig.emissive);
+  obj.material.emissiveIntensity = orig.emissiveIntensity;
+}
+
+function clearHighlights() {
+  if (currentHighlighted) restoreOrigMat(currentHighlighted);
+  currentHighlighted = null;
+}
+
+// Highlight par expressId (utilisé depuis BCF)
+function highlightByExpressId(expressId) {
+  clearHighlights();
+  if (!expressId) return;
+  const obj = selectableObjects.find(o => o.userData.expressId === expressId);
+  if (obj) setHighlight(obj);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 4. RAYCASTER — CLIC SUR UN ÉLÉMENT BIM
+// ══════════════════════════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const mouseNDC  = new THREE.Vector2();
+const statusEl      = document.getElementById('status-bar');
+const selectedInfoEl = document.getElementById('selected-info');
+
+let pendingObject = null; // Dernier objet cliqué (en attente de création sujet BCF)
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouseNDC.x = ((e.clientX - rect.left) / rect.width)  *  2 - 1;
+  mouseNDC.y = ((e.clientY - rect.top)  / rect.height) * -2 + 1;
+
+  raycaster.setFromCamera(mouseNDC, camera);
+  const hits = raycaster.intersectObjects(selectableObjects, false);
+  if (!hits.length) return;
+
+  const obj = hits[0].object;
+  setHighlight(obj);
+  pendingObject = obj;
+
+  selectedInfoEl.textContent = `${obj.userData.name}  ·  ${obj.userData.expressId}`;
+  selectedInfoEl.style.opacity = '1';
+  statusEl.textContent = `Sélectionné : ${obj.userData.name}`;
+});
+
+// ══════════════════════════════════════════════════════════════
+// 5. CAMÉRA ORBITE (Gauche=rotation, Droit=pan, Molette=zoom)
+// ══════════════════════════════════════════════════════════════
+const orbit = {
+  target: new THREE.Vector3(0, 2, 0),
+  radius: 26, phi: 0.6, theta: 0.45,
+  _dragging: false, _button: 0, _lastX: 0, _lastY: 0
+};
+
+canvas.addEventListener('mousedown', e => {
+  orbit._dragging = true; orbit._button = e.button;
+  orbit._lastX = e.clientX; orbit._lastY = e.clientY;
+  e.preventDefault();
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', e => {
+  if (!orbit._dragging) return;
+  const dx = (e.clientX - orbit._lastX) * 0.007;
+  const dy = (e.clientY - orbit._lastY) * 0.007;
+  orbit._lastX = e.clientX; orbit._lastY = e.clientY;
+
+  if (orbit._button === 0) {
+    orbit.phi   += dx;
+    orbit.theta  = Math.max(0.05, Math.min(Math.PI * 0.48, orbit.theta - dy));
+  } else if (orbit._button === 2) {
+    const right = new THREE.Vector3().crossVectors(camera.up,
+      new THREE.Vector3().subVectors(orbit.target, camera.position)).normalize();
+    orbit.target.addScaledVector(right, -dx * orbit.radius * 0.5);
+    orbit.target.addScaledVector(new THREE.Vector3(0,1,0), dy * orbit.radius * 0.5);
+  }
+});
+window.addEventListener('mouseup', () => orbit._dragging = false);
+canvas.addEventListener('wheel', e => {
+  orbit.radius = Math.max(3, Math.min(80, orbit.radius + e.deltaY * 0.025));
+}, { passive: true });
+
+function applyOrbit() {
+  const sinPhi = Math.sin(orbit.phi), cosPhi = Math.cos(orbit.phi);
+  const sinTh  = Math.sin(orbit.theta), cosTh  = Math.cos(orbit.theta);
+  camera.position.set(
+    orbit.target.x + orbit.radius * sinPhi * cosTh,
+    orbit.target.y + orbit.radius * sinTh,
+    orbit.target.z + orbit.radius * cosPhi * cosTh
+  );
+  camera.lookAt(orbit.target);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 6. FLY-TO — ANIMATION CAMÉRA FLUIDE VERS UN SUJET BCF
+// ══════════════════════════════════════════════════════════════
+const flyAnim = {
+  active: false, t: 0, speed: 0.022,
+  fromPos: new THREE.Vector3(), toPos: new THREE.Vector3(),
+  fromLook: new THREE.Vector3(), toLook: new THREE.Vector3()
+};
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+}
+
+/**
+ * Lance une animation de caméra fluide vers un sujet BCF.
+ * @param {Object} subject - sujet avec position3D et boundingBox
+ */
+function flyToSubject(subject) {
+  if (!subject || !subject.position3D) return;
+
+  const look = new THREE.Vector3(subject.position3D.x, subject.position3D.y, subject.position3D.z);
+  const sz   = subject.boundingBox ? subject.boundingBox.size : { x:2, y:2, z:2 };
+  const maxDim = Math.max(sz.x || 2, sz.y || 2, sz.z || 2, 2);
+  const dist   = Math.max(maxDim * 2.8, 5, Math.min(maxDim * 4, 18));
+
+  const dx = camera.position.x - look.x;
+  const dz = camera.position.z - look.z;
+  const angle = Math.atan2(dx, dz);
+
+  flyAnim.fromPos.copy(camera.position);
+  flyAnim.toPos.set(
+    look.x + Math.sin(angle) * dist,
+    look.y + dist * 0.55,
+    look.z + Math.cos(angle) * dist
+  );
+  flyAnim.fromLook.copy(orbit.target);
+  flyAnim.toLook.copy(look);
+  flyAnim.t = 0;
+  flyAnim.active = true;
+
+  // Highlight de l'objet cible
+  highlightByExpressId(subject.expressId);
+
+  // Affiche le label 3D
+  showBimLabel(subject);
+
+  statusEl.textContent = `Navigation vers : ${subject.title}`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// 7. LABELS 3D DYNAMIQUES (tracking temps réel)
+// ══════════════════════════════════════════════════════════════
+const labelLayer = document.getElementById('label-layer');
+let activeLabel  = null; // { el, subject }
+
+function projectToScreen(pos3D) {
+  const vec = new THREE.Vector3(pos3D.x, pos3D.y, pos3D.z);
+  vec.project(camera);
+  const w = renderer.domElement.clientWidth;
+  const h = renderer.domElement.clientHeight;
+  return {
+    x:       ( vec.x * 0.5 + 0.5) * w,
+    y:       (-vec.y * 0.5 + 0.5) * h,
+    visible:   vec.z < 1.0
+  };
+}
+
+function showBimLabel(subject) {
+  clearBimLabel();
+  const el = document.createElement('div');
+  el.className = 'bim-label';
+  el.style.animation = 'bcfLabelIn 0.28s cubic-bezier(.34,1.56,.64,1)';
+  el.innerHTML = `
+    <div class="bim-label-inner">
+      <div class="lbl-title">${subject.title}</div>
+      <div class="lbl-id">${subject.id} · ${subject.expressId || '—'}</div>
+      ${subject.description ? `<div class="lbl-desc">${subject.description}</div>` : ''}
+    </div>
+    <div class="bim-label-pin"></div>
+  `;
+  labelLayer.appendChild(el);
+  activeLabel = { el, subject };
+}
+
+function clearBimLabel() {
+  if (activeLabel) { activeLabel.el.remove(); activeLabel = null; }
+}
+
+function updateBimLabel() {
+  if (!activeLabel) return;
+  const screen = projectToScreen(activeLabel.subject.position3D);
+  if (screen.visible) {
+    activeLabel.el.style.left    = screen.x + 'px';
+    activeLabel.el.style.top     = (screen.y - 6) + 'px';
+    activeLabel.el.style.opacity = '1';
+  } else {
+    activeLabel.el.style.opacity = '0';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// 8. BOUCLE D'ANIMATION PRINCIPALE
+// ══════════════════════════════════════════════════════════════
+function resize() {
+  const w = viewport.clientWidth;
+  const h = viewport.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+resize();
+window.addEventListener('resize', resize);
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (flyAnim.active) {
+    flyAnim.t += flyAnim.speed;
+    if (flyAnim.t >= 1) { flyAnim.t = 1; flyAnim.active = false; statusEl.textContent = 'Prêt'; }
+    const e = easeInOutCubic(flyAnim.t);
+    camera.position.lerpVectors(flyAnim.fromPos, flyAnim.toPos, e);
+    const lookNow = new THREE.Vector3().lerpVectors(flyAnim.fromLook, flyAnim.toLook, e);
+    camera.lookAt(lookNow);
+
+    if (!flyAnim.active) {
+      // Sync orbit pour reprise manuelle sans saut
+      orbit.target.copy(flyAnim.toLook);
+      const d = new THREE.Vector3().subVectors(camera.position, orbit.target);
+      orbit.radius = d.length();
+      orbit.phi    = Math.atan2(d.x, d.z);
+      orbit.theta  = Math.asin(Math.max(-0.99, Math.min(0.99, d.y / orbit.radius)));
+    }
+  } else {
+    applyOrbit();
+  }
+
+  updateBimLabel();   // Label 3D suit la caméra en temps réel
+  renderer.render(scene, camera);
+}
+animate();
+
+// ══════════════════════════════════════════════════════════════
+// 9. BCF — STORAGE
+// ══════════════════════════════════════════════════════════════
+const BCF_SUBJ_KEY = 'bim_bcf_subjects_v1';
+const BCF_MSGS_PRE = 'bim_bcf_msgs_v1_';
+const BCF_USER_KEY = 'bim_bcf_username';
+
+function loadSubjects()       { try { return JSON.parse(localStorage.getItem(BCF_SUBJ_KEY) || '[]'); } catch { return []; } }
+function saveSubjects(list)   { try { localStorage.setItem(BCF_SUBJ_KEY, JSON.stringify(list)); } catch {} }
+function loadMsgs(sid)        { try { return JSON.parse(localStorage.getItem(BCF_MSGS_PRE + sid) || '[]'); } catch { return []; } }
+function saveMsgs(sid, msgs)  { try { localStorage.setItem(BCF_MSGS_PRE + sid, JSON.stringify(msgs)); } catch {} }
+function getUsername()        { return localStorage.getItem(BCF_USER_KEY) || ''; }
+function setUsername(n)       { localStorage.setItem(BCF_USER_KEY, n); }
+
+function bcfUid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 10. BCF — ÉTAT
+// ══════════════════════════════════════════════════════════════
+const bcf = {
+  subjects:   [],
+  messages:   {},
+  activeId:   null,
+  replyTo:    null,
+  username:   '',
+  search:     '',
+  pollTimer:  null,
+  panelOpen:  false,
+  focusLabelRafId: null,
+};
+
+// ══════════════════════════════════════════════════════════════
+// 11. BCF — UTILITAIRES UI
+// ══════════════════════════════════════════════════════════════
+function timeAgo(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60)  return 'à l\'instant';
+  const m = Math.floor(s / 60);
+  if (m < 60)  return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24)  return `il y a ${h}h`;
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}
+function initials(name) {
+  if (!name) return '?';
+  return (name.split(/[\s@]/)[0] || '?').slice(0, 2).toUpperCase();
+}
+const AVATAR_PALETTE = [
+  ['#fde68a','#92400e'],['#bfdbfe','#1e40af'],['#bbf7d0','#14532d'],
+  ['#fecaca','#991b1b'],['#e9d5ff','#5b21b6'],['#fed7aa','#9a3412'],
+  ['#cffafe','#155e75'],['#d1fae5','#065f46'],
+];
+function avatarColor(name) {
+  let h = 0;
+  for (let i = 0; i < (name||'').length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffff;
+  return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
+}
+const STATUS_STYLE = {
+  'Actif':      'background:#f0fdf4;color:#16a34a',
+  'Résolu':     'background:#eff6ff;color:#1d4ed8',
+  'En attente': 'background:#fffbeb;color:#b45309',
+};
+const STATUS_DOT = { 'Actif':'#16a34a','Résolu':'#1d4ed8','En attente':'#b45309' };
+const PRIO_STYLE = {
+  'Critique': 'background:#fef2f2;color:#dc2626;border:1px solid #fecaca',
+  'Haute':    'background:#fff7ed;color:#ea580c;border:1px solid #fed7aa',
+  'Normale':  'background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0',
+  'Basse':    'background:#f0f9ff;color:#0284c7;border:1px solid #bae6fd',
+};
+const PRIO_MARKER = { 'Critique':'#dc2626','Haute':'#ea580c','Normale':'#2563eb','Basse':'#0284c7' };
+
+function makeAvatarEl(name, size = 30) {
+  const [bg, fg] = avatarColor(name);
+  const d = document.createElement('div');
+  d.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:${fg};font-size:${Math.round(size*0.38)}px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;letter-spacing:0.03em;border:1.5px solid ${fg}22;`;
+  d.textContent = initials(name);
+  return d;
+}
+
+function makeStatusBadge(status) {
+  const st  = STATUS_STYLE[status]  || STATUS_STYLE['En attente'];
+  const dot = STATUS_DOT[status]    || STATUS_DOT['En attente'];
+  const w = document.createElement('span');
+  w.className = 'bcf-status-badge';
+  w.style.cssText = st;
+  const dotEl = document.createElement('span');
+  dotEl.style.cssText = `width:6px;height:6px;border-radius:50%;background:${dot};flex-shrink:0;`;
+  w.append(dotEl, document.createTextNode(status));
+  return w;
+}
+
+function makePrioBadge(prio) {
+  const st = PRIO_STYLE[prio] || 'background:#f3f4f6;color:#374151;border:1px solid #e5e7eb';
+  const b = document.createElement('span');
+  b.className = 'bcf-prio-badge';
+  b.style.cssText = st;
+  b.textContent = prio ? `↑ ${prio}` : 'Priorité';
+  return b;
+}
+
+// ══════════════════════════════════════════════════════════════
+// 12. BCF — SÉLECTION D'UN SUJET (navigation + highlight)
+// ══════════════════════════════════════════════════════════════
+function bcfSelectSubject(sid) {
+  bcf.activeId = sid;
+  bcf.replyTo  = null;
+
+  renderSubjectList();
+  renderChatHeader();
+  renderMessages();
+  renderReplyBar();
+
+  const subject = bcf.subjects.find(s => s.id === sid);
+  if (subject) {
+    // 1. Fly-to caméra Three.js
+    if (subject.position3D) {
+      flyToSubject(subject);
+    }
+    // 2. Focus label 3D BCF
+    showFocusLabel(subject);
+  }
+
+  setTimeout(() => {
+    const card = document.querySelector('#bcf-subject-list [data-active="true"]');
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const inp = document.getElementById('bcf-compose-input');
+    if (inp) inp.focus();
+  }, 50);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 13. BCF — LABEL DE FOCUS (flottant au-dessus de l'objet 3D)
+// ══════════════════════════════════════════════════════════════
+const LABEL_TRACK_MS = 1500;
+
+function hideFocusLabel() {
+  if (bcf.focusLabelRafId) { cancelAnimationFrame(bcf.focusLabelRafId); bcf.focusLabelRafId = null; }
+  const old = document.getElementById('bcf-focus-label');
+  if (old) {
+    old.style.animation = 'bcfLabelOut 0.22s cubic-bezier(.4,0,.2,1) forwards';
+    setTimeout(() => { if (old.isConnected) old.remove(); }, 240);
+  }
+}
+
+function showFocusLabel(subject) {
+  hideFocusLabel();
+  if (!subject || !subject.position3D) return;
+
+  const color   = PRIO_MARKER[subject.priority] || '#2563eb';
+  const [bg, fg] = avatarColor(subject.author || '');
+  const name    = (subject.author || 'Anonyme').split('@')[0];
+  const titleTr = subject.title.length > 28 ? subject.title.slice(0, 28) + '…' : subject.title;
+
+  const label = document.createElement('div');
+  label.id    = 'bcf-focus-label';
+  label.style.cssText = 'position:fixed;z-index:99995;pointer-events:auto;font-family:\'DM Sans\',system-ui,sans-serif;animation:bcfLabelIn 0.28s cubic-bezier(.34,1.56,.64,1);transform-origin:bottom center;will-change:left,top;filter:drop-shadow(0 4px 16px rgba(0,0,0,.22));';
+
+  const card = document.createElement('div');
+  card.style.cssText = `background:rgba(255,255,255,0.97);border:1.5px solid ${color};border-radius:12px;padding:10px 12px 8px;min-width:190px;max-width:230px;position:relative;`;
+
+  // Bouton fermer
+  const closeB = document.createElement('button');
+  closeB.style.cssText = 'position:absolute;top:6px;right:7px;background:none;border:none;cursor:pointer;color:#9ca3af;font-size:14px;line-height:1;width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;';
+  closeB.textContent = '×';
+  closeB.addEventListener('click', e => { e.stopPropagation(); hideFocusLabel(); });
+  card.append(closeB);
+
+  // Auteur
+  const authorRow = document.createElement('div');
+  authorRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:7px;padding-right:18px;';
+  const av = document.createElement('div');
+  av.style.cssText = `width:30px;height:30px;border-radius:50%;background:${bg};color:${fg};font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;`;
+  av.textContent = initials(subject.author);
+  const info = document.createElement('div');
+  info.style.cssText = 'flex:1;min-width:0;';
+  const nEl = document.createElement('div');
+  nEl.style.cssText = 'font-size:12px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  nEl.textContent = name;
+  info.append(nEl);
+  if (subject.author && subject.author.includes('@')) {
+    const eEl = document.createElement('div');
+    eEl.style.cssText = 'font-size:10px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    eEl.textContent = subject.author;
+    info.append(eEl);
+  }
+  authorRow.append(av, info);
+  card.append(authorRow);
+
+  const sep = document.createElement('div');
+  sep.style.cssText = 'height:1px;background:#f0f0f0;margin-bottom:7px;';
+  card.append(sep);
+
+  const titleEl = document.createElement('div');
+  titleEl.style.cssText = 'font-size:11px;font-weight:600;color:#374151;line-height:1.4;margin-bottom:7px;';
+  titleEl.textContent = titleTr;
+  card.append(titleEl);
+
+  const badges = document.createElement('div');
+  badges.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;';
+  badges.append(makePrioBadge(subject.priority), makeStatusBadge(subject.status));
+  card.append(badges);
+
+  const spike = document.createElement('div');
+  spike.style.cssText = `width:0;height:0;margin:0 auto;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${color};`;
+
+  label.append(card, spike);
+  document.body.append(label);
+
+  const trackStart = performance.now();
+  let lastX = null, lastY = null;
+
+  function trackTick() {
+    if (!label.isConnected) return;
+    const now      = performance.now();
+    const tracking = (now - trackStart) < LABEL_TRACK_MS;
+
+    const screen = projectToScreen(subject.position3D);
+    if (screen) {
+      lastX = screen.x; lastY = screen.y;
+      const vp = viewport.getBoundingClientRect();
+      const inView = screen.x > vp.left+20 && screen.x < vp.right-20 && screen.y > vp.top+20 && screen.y < vp.bottom-20;
+      label.style.opacity = inView ? '1' : '0';
+      const lw = label.offsetWidth  || 210;
+      const lh = label.offsetHeight || 100;
+      label.style.left = Math.max(8, Math.min(screen.x - lw/2, window.innerWidth  - lw - 8)) + 'px';
+      label.style.top  = Math.max(8, Math.min(screen.y - lh - 2, window.innerHeight - lh - 8)) + 'px';
+    }
+
+    if (tracking) {
+      bcf.focusLabelRafId = requestAnimationFrame(trackTick);
+    } else {
+      bcf.focusLabelRafId = null;
+    }
+  }
+  bcf.focusLabelRafId = requestAnimationFrame(trackTick);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 14. BCF — CRÉATION D'UN SUJET
+// ══════════════════════════════════════════════════════════════
+function bcfAddSubject(data) {
+  // Récupère la position 3D depuis l'objet BIM cliqué
+  let position3D = data.position3D || null;
+  let boundingBox = data.boundingBox || null;
+
+  if (!position3D && pendingObject) {
+    const box    = new THREE.Box3().setFromObject(pendingObject);
+    const center = box.getCenter(new THREE.Vector3());
+    const size   = box.getSize(new THREE.Vector3());
+    position3D = { x: center.x, y: center.y + size.y * 0.5 + 0.3, z: center.z };
+    boundingBox = {
+      min:  { x: box.min.x, y: box.min.y, z: box.min.z },
+      max:  { x: box.max.x, y: box.max.y, z: box.max.z },
+      size: { x: size.x, y: size.y, z: size.z }
+    };
+  }
+
+  const sub = {
+    id:          `S-${String(bcf.subjects.length + 1).padStart(3, '0')}`,
+    title:       data.title,
+    type:        data.type     || 'Problème',
+    priority:    data.priority || 'Normale',
+    status:      data.status   || 'Actif',
+    zone:        data.zone     || '',
+    author:      data.author   || bcf.username || 'Anonyme',
+    createdAt:   new Date().toISOString(),
+    position3D,
+    boundingBox,
+    expressId:   data.expressId || (pendingObject ? pendingObject.userData.expressId : null),
+  };
+
+  const list = loadSubjects();
+  list.push(sub);
+  saveSubjects(list);
+  bcf.subjects = list;
+
+  if (data.initialMessage && data.initialMessage.trim()) {
+    const msg = { id: bcfUid(), author: sub.author, text: data.initialMessage.trim(), replyTo: null, createdAt: new Date().toISOString() };
+    bcf.messages[sub.id] = [msg];
+    saveMsgs(sub.id, [msg]);
+  } else {
+    bcf.messages[sub.id] = [];
+    saveMsgs(sub.id, []);
+  }
+
+  // Reset état clique
+  pendingObject = null;
+  selectedInfoEl.style.opacity = '0';
+
+  updateBtnCount();
+  bcfSelectSubject(sub.id);
+
+  // Ouvre le panel si pas déjà ouvert
+  if (!bcf.panelOpen) openPanel();
+}
+
+// ══════════════════════════════════════════════════════════════
+// 15. BCF — ENVOI MESSAGE
+// ══════════════════════════════════════════════════════════════
+function bcfSendMessage() {
+  const inp = document.getElementById('bcf-compose-input');
+  const text = inp ? inp.value.trim() : '';
+  if (!text || !bcf.activeId) return;
+  if (!bcf.username) { openNameDialog(); return; }
+
+  const msg = {
+    id:        bcfUid(),
+    author:    bcf.username,
+    text,
+    replyTo:   bcf.replyTo ? bcf.replyTo.id : null,
+    createdAt: new Date().toISOString(),
+  };
+
+  const updated = loadMsgs(bcf.activeId).concat([msg]);
+  saveMsgs(bcf.activeId, updated);
+  bcf.messages[bcf.activeId] = updated;
+
+  bcf.replyTo  = null;
+  if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+  const sendBtn = document.getElementById('bcf-send-btn');
+  if (sendBtn) { sendBtn.style.background = '#e5e7eb'; const svg = sendBtn.querySelector('svg'); if (svg) svg.style.stroke = '#aaa'; }
+
+  renderMessages();
+  renderReplyBar();
+  renderSubjectList();
+  renderChatHeader();
+}
+
+// ══════════════════════════════════════════════════════════════
+// 16. BCF — RENDU SIDEBAR
+// ══════════════════════════════════════════════════════════════
+function renderSubjectList() {
+  const list = document.getElementById('bcf-subject-list');
+  if (!list) return;
+  const scrollTop = list.scrollTop;
+  list.innerHTML = '';
+
+  const filtered = bcf.subjects.filter(s =>
+    !bcf.search || s.title.toLowerCase().includes(bcf.search) || (s.zone||'').toLowerCase().includes(bcf.search)
+  );
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:24px;text-align:center;color:#aaa;font-size:13px;';
+    empty.textContent = bcf.subjects.length ? 'Aucun sujet trouvé' : 'Aucun sujet. Cliquez sur un élément\n3D puis créez un sujet.';
+    list.append(empty);
+    return;
+  }
+
+  filtered.forEach(s => {
+    const msgs   = bcf.messages[s.id] || [];
+    const active = s.id === bcf.activeId;
+    const card = document.createElement('button');
+    card.className = 'bcf-subj-card' + (active ? ' active' : '');
+    card.dataset.active = active ? 'true' : 'false';
+
+    card.append(makeAvatarEl(s.author, active ? 38 : 34));
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0;';
+
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = `font-size:${active?'13px':'12px'};font-weight:${active?'800':'700'};color:${active?'#1d4ed8':'#111'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;margin-bottom:4px;`;
+    titleEl.textContent = s.title;
+
+    const badges = document.createElement('div');
+    badges.style.cssText = 'display:flex;gap:5px;align-items:center;flex-wrap:wrap;';
+    badges.append(makeStatusBadge(s.status), makePrioBadge(s.priority));
+
+    const meta = document.createElement('div');
+    meta.style.cssText = 'font-size:10px;color:#aaa;margin-top:3px;display:flex;align-items:center;gap:5px;';
+    meta.textContent = `${s.zone || ''}${s.zone ? ' — ' : ''}${(s.author||'').split('@')[0]}`;
+    if (msgs.length > 0) {
+      const mc = document.createElement('span');
+      mc.style.cssText = `color:${active?'#2563eb':'#9ca3af'};font-weight:${active?'600':'400'};`;
+      mc.textContent = `— ${msgs.length} msg`;
+      meta.append(mc);
+    }
+    if (s.position3D) {
+      const gps = document.createElement('span');
+      gps.style.cssText = 'color:#2563eb;font-size:10px;font-weight:600;';
+      gps.title = 'Position 3D enregistrée';
+      gps.textContent = ' ● GPS';
+      meta.append(gps);
+    }
+
+    info.append(titleEl, badges, meta);
+    card.append(info);
+
+    card.addEventListener('click', () => bcfSelectSubject(s.id));
+    list.append(card);
+  });
+
+  list.scrollTop = scrollTop;
+}
+
+// ══════════════════════════════════════════════════════════════
+// 17. BCF — RENDU EN-TÊTE CHAT
+// ══════════════════════════════════════════════════════════════
+function renderChatHeader() {
+  const hdr = document.getElementById('bcf-chat-header');
+  if (!hdr) return;
+  hdr.innerHTML = '';
+
+  const s = bcf.subjects.find(x => x.id === bcf.activeId);
+  if (!s) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:20px;color:#aaa;font-size:13px;';
+    empty.textContent = 'Sélectionnez un sujet';
+    hdr.append(empty);
+    return;
+  }
+
+  const msgs    = bcf.messages[s.id] || [];
+  const authors = [...new Set(msgs.map(m => m.author))].slice(0, 5);
+
+  const left = document.createElement('div');
+  left.style.cssText = 'flex:1;min-width:0;';
+
+  const titleRow = document.createElement('div');
+  titleRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;';
+  const titleEl = document.createElement('span');
+  titleEl.style.cssText = 'font-size:14px;font-weight:700;color:#111;';
+  titleEl.textContent = s.title;
+  titleRow.append(titleEl, makeStatusBadge(s.status), makePrioBadge(s.priority));
+  left.append(titleRow);
+
+  const sub = document.createElement('div');
+  sub.style.cssText = 'font-size:11px;color:#aaa;display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+  sub.textContent = `${s.type} — ${s.zone || '—'} — Créé par ${(s.author||'').split('@')[0]} — ${msgs.length} message${msgs.length!==1?'s':''}`;
+
+  // Bouton "Voir dans le modèle"
+  if (s.position3D || s.expressId) {
+    const navBtn = document.createElement('button');
+    navBtn.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.15s;margin-left:4px;';
+    navBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" width="10" height="10"><circle cx="12" cy="10" r="3"/><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg> Voir dans le modèle';
+    navBtn.addEventListener('click', () => {
+      const subj = bcf.subjects.find(x => x.id === bcf.activeId);
+      if (subj) flyToSubject(subj);
+    });
+    navBtn.addEventListener('mouseenter', () => { navBtn.style.background = '#dbeafe'; });
+    navBtn.addEventListener('mouseleave', () => { navBtn.style.background = '#eff6ff'; });
+    sub.append(navBtn);
+  }
+  left.append(sub);
+  hdr.append(left);
+
+  const avsWrap = document.createElement('div');
+  avsWrap.style.cssText = 'display:flex;flex-direction:row-reverse;margin-left:8px;';
+  authors.forEach((a, i) => {
+    const av = makeAvatarEl(a, 26);
+    av.style.marginLeft = i === 0 ? '0' : '-8px';
+    av.style.zIndex     = String(5 - i);
+    avsWrap.append(av);
+  });
+  hdr.append(avsWrap);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 18. BCF — RENDU MESSAGES
+// ══════════════════════════════════════════════════════════════
+function renderMessages() {
+  const wrap = document.getElementById('bcf-msg-list');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  const msgs = bcf.messages[bcf.activeId] || [];
+  if (!msgs.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#aaa;gap:10px;padding:40px 0;';
+    empty.innerHTML = '<div style="font-size:32px;">💬</div><div style="font-size:14px;font-weight:600;color:#374151;">Aucun message</div><div style="font-size:12px;">Soyez le premier à commenter !</div>';
+    wrap.append(empty);
+    return;
+  }
+
+  msgs.forEach(msg => {
+    const parent = msg.replyTo ? msgs.find(m => m.id === msg.replyTo) : null;
+    const bubble = document.createElement('div');
+    bubble.style.cssText = 'display:flex;gap:10px;align-items:flex-start;padding:6px 0;';
+    bubble.append(makeAvatarEl(msg.author, 30));
+
+    const right = document.createElement('div');
+    right.style.cssText = 'flex:1;min-width:0;';
+
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:baseline;gap:8px;margin-bottom:3px;';
+    const nameEl = document.createElement('span');
+    nameEl.style.cssText = 'font-size:12px;font-weight:700;color:#111;';
+    nameEl.textContent = (msg.author||'').split('@')[0];
+    const timeEl = document.createElement('span');
+    timeEl.style.cssText = 'font-size:10px;color:#aaa;';
+    timeEl.textContent = timeAgo(msg.createdAt);
+    hdr.append(nameEl, timeEl);
+    right.append(hdr);
+
+    if (parent) {
+      const preview = document.createElement('div');
+      preview.style.cssText = 'background:#eff6ff;border-left:3px solid #93c5fd;border-radius:0 6px 6px 0;padding:4px 10px;font-size:11px;color:#6b7280;margin-bottom:5px;max-height:40px;overflow:hidden;';
+      preview.innerHTML = `<strong style="color:#1d4ed8;">${(parent.author||'').split('@')[0]}</strong> ${parent.text.slice(0,80)}${parent.text.length>80?'...':''}`;
+      right.append(preview);
+    }
+
+    const textEl = document.createElement('div');
+    textEl.style.cssText = 'background:#f8fafc;border:1px solid #e5e7eb;border-radius:4px 12px 12px 12px;padding:8px 12px;font-size:13px;color:#1f2937;line-height:1.5;word-break:break-word;';
+    textEl.textContent = msg.text;
+    right.append(textEl);
+
+    const replyBtn = document.createElement('button');
+    replyBtn.style.cssText = 'background:none;border:none;cursor:pointer;font-size:11px;color:#9ca3af;padding:3px 0;margin-top:3px;font-family:inherit;transition:color 0.15s;';
+    replyBtn.textContent = 'Répondre';
+    replyBtn.addEventListener('click', () => bcfSetReply(msg));
+    replyBtn.addEventListener('mouseenter', () => { replyBtn.style.color = '#2563eb'; });
+    replyBtn.addEventListener('mouseleave', () => { replyBtn.style.color = '#9ca3af'; });
+    right.append(replyBtn);
+
+    bubble.append(right);
+    wrap.append(bubble);
+  });
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function bcfSetReply(msg) {
+  bcf.replyTo = msg;
+  renderReplyBar();
+  const inp = document.getElementById('bcf-compose-input');
+  if (inp) inp.focus();
+}
+
+function renderReplyBar() {
+  const bar = document.getElementById('bcf-reply-bar');
+  if (!bar) return;
+  if (!bcf.replyTo) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = '';
+  const txt = document.createElement('span');
+  txt.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#1d4ed8;';
+  txt.innerHTML = `Réponse à <strong>${(bcf.replyTo.author||'').split('@')[0]}</strong> : ${bcf.replyTo.text.slice(0,60)}...`;
+  const x = document.createElement('button');
+  x.style.cssText = 'background:none;border:none;cursor:pointer;color:#aaa;font-size:18px;line-height:1;padding:0 2px;';
+  x.textContent = '×';
+  x.addEventListener('click', () => { bcf.replyTo = null; renderReplyBar(); });
+  bar.append(txt, x);
+}
+
+function renderUserFooter() {
+  const foot = document.getElementById('bcf-user-footer');
+  if (!foot) return;
+  foot.innerHTML = '';
+  if (bcf.username) {
+    foot.append(makeAvatarEl(bcf.username, 26));
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0;';
+    const n = document.createElement('div');
+    n.style.cssText = 'font-size:11px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    n.textContent = bcf.username.split('@')[0];
+    const st = document.createElement('div');
+    st.style.cssText = 'font-size:10px;color:#aaa;';
+    st.textContent = 'Connecté';
+    info.append(n, st);
+    const editBtn = document.createElement('button');
+    editBtn.style.cssText = 'background:none;border:none;cursor:pointer;color:#aaa;font-size:12px;padding:2px 4px;';
+    editBtn.textContent = '✎';
+    editBtn.addEventListener('click', openNameDialog);
+    foot.append(info, editBtn);
+  } else {
+    const btn = document.createElement('button');
+    btn.style.cssText = 'flex:1;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;color:#2563eb;cursor:pointer;font-family:inherit;';
+    btn.textContent = 'Définir mon nom d\'équipe';
+    btn.addEventListener('click', openNameDialog);
+    foot.append(btn);
+  }
+}
+
+function updateBtnCount() {
+  const el = document.getElementById('bcf-btn-count');
+  if (el) el.textContent = bcf.subjects.length;
+}
+
+// ══════════════════════════════════════════════════════════════
+// 19. BCF — DIALOGUE NOM D'UTILISATEUR
+// ══════════════════════════════════════════════════════════════
+function openNameDialog() {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100001;backdrop-filter:blur(3px);';
+
+  const dialog = document.createElement('div');
+  dialog.style.cssText = 'background:#fff;border-radius:16px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.2);overflow:hidden;';
+
+  const head = document.createElement('div');
+  head.style.cssText = 'padding:20px 20px 14px;border-bottom:1px solid #f0f0f0;';
+  head.innerHTML = '<div style="font-size:16px;font-weight:800;color:#111;margin-bottom:4px;">Votre identité d\'équipe</div><div style="font-size:12px;color:#9ca3af;">Visible par tous les membres</div>';
+  dialog.append(head);
+
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:16px 20px;';
+  const input = document.createElement('input');
+  input.style.cssText = 'width:100%;padding:10px 14px;border:1.5px solid #e5e7eb;border-radius:9px;font-size:13px;outline:none;font-family:inherit;';
+  input.placeholder = 'ex: alice@bim.fr ou Alice Martin';
+  input.value = bcf.username;
+  input.addEventListener('focus',   () => { input.style.borderColor = '#2563eb'; });
+  input.addEventListener('blur',    () => { input.style.borderColor = '#e5e7eb'; });
+  input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key==='Enter') okBtn.click(); if (e.key==='Escape') overlay.remove(); });
+  body.append(input);
+  dialog.append(body);
+
+  const foot = document.createElement('div');
+  foot.style.cssText = 'padding:0 20px 18px;display:flex;gap:8px;justify-content:flex-end;';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.style.cssText = 'padding:8px 16px;border-radius:8px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#555;font-family:inherit;';
+  cancelBtn.textContent = 'Annuler';
+  cancelBtn.addEventListener('click', () => overlay.remove());
+  const okBtn = document.createElement('button');
+  okBtn.style.cssText = 'padding:8px 18px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;';
+  okBtn.textContent = 'Confirmer';
+  okBtn.addEventListener('click', () => {
+    const val = input.value.trim();
+    if (!val) return;
+    bcf.username = val; setUsername(val);
+    overlay.remove(); renderUserFooter();
+  });
+  foot.append(cancelBtn, okBtn);
+  dialog.append(foot);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  setTimeout(() => input.focus(), 60);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 20. BCF — DIALOGUE NOUVEAU SUJET
+// ══════════════════════════════════════════════════════════════
+function openNewSubjectDialog() {
+  // Récupère les infos de l'objet sélectionné dans la scène
+  const selObj    = pendingObject;
+  const expressId = selObj ? selObj.userData.expressId : null;
+  const selName   = selObj ? selObj.userData.name      : null;
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:100001;backdrop-filter:blur(4px);';
+
+  const dialog = document.createElement('div');
+  dialog.style.cssText = 'background:#fff;border-radius:18px;width:420px;max-width:96vw;box-shadow:0 24px 80px rgba(0,0,0,0.25);overflow:hidden;max-height:94vh;display:flex;flex-direction:column;';
+
+  // Head
+  const head = document.createElement('div');
+  head.style.cssText = 'padding:22px 24px 16px;border-bottom:1px solid #f0f0f0;flex-shrink:0;background:linear-gradient(135deg,#f8faff,#eff6ff);';
+  const headRow = document.createElement('div');
+  headRow.style.cssText = 'display:flex;align-items:center;gap:12px;margin-bottom:6px;';
+
+  const ico = document.createElement('div');
+  ico.style.cssText = 'width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2563eb,#60a5fa);display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+  ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="18" height="18"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
+  const headText = document.createElement('div');
+  headText.style.cssText = 'flex:1;';
+  headText.innerHTML = '<div style="font-size:16px;font-weight:800;color:#111;">Nouveau sujet BCF</div><div style="font-size:12px;color:#6b7280;margin-top:2px;">Associez ce sujet à un élément du modèle</div>';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.style.cssText = 'background:none;border:none;cursor:pointer;color:#9ca3af;font-size:22px;align-self:flex-start;';
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', () => overlay.remove());
+
+  headRow.append(ico, headText, closeBtn);
+  head.append(headRow);
+
+  if (expressId || selName) {
+    const tag = document.createElement('div');
+    tag.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:#dbeafe;border:1px solid #bfdbfe;border-radius:20px;font-size:11px;font-weight:600;color:#2563eb;margin-top:4px;';
+    tag.textContent = `📍 ${selName || expressId} — position 3D enregistrée`;
+    head.append(tag);
+  }
+  dialog.append(head);
+
+  // Body
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:20px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;';
+
+  function fLabel(txt, req) {
+    const l = document.createElement('div');
+    l.style.cssText = 'font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px;';
+    l.textContent = txt;
+    if (req) { const s = document.createElement('span'); s.style.color='#ef4444'; s.style.marginLeft='3px'; s.textContent='*'; l.append(s); }
+    return l;
+  }
+  function stInput(ph, val='') {
+    const inp = document.createElement('input');
+    inp.style.cssText = 'width:100%;padding:10px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:13px;outline:none;font-family:inherit;background:#fafafa;color:#111;transition:border-color .15s,box-shadow .15s;';
+    inp.placeholder = ph; inp.value = val;
+    inp.addEventListener('keydown', e => e.stopPropagation());
+    inp.addEventListener('focus', () => { inp.style.borderColor='#2563eb'; inp.style.boxShadow='0 0 0 3px rgba(37,99,235,.1)'; inp.style.background='#fff'; });
+    inp.addEventListener('blur',  () => { inp.style.borderColor='#e5e7eb'; inp.style.boxShadow='none'; inp.style.background='#fafafa'; });
+    return inp;
+  }
+  function stSelect(opts, def) {
+    const sel = document.createElement('select');
+    sel.style.cssText = 'width:100%;padding:10px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:13px;outline:none;background:#fafafa;font-family:inherit;cursor:pointer;color:#111;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%236b7280\' stroke-width=\'2\'%3E%3Cpolyline points=\'6 9 12 15 18 9\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;';
+    opts.forEach(o => { const opt = document.createElement('option'); opt.textContent=o; if(o===def) opt.selected=true; sel.append(opt); });
+    sel.addEventListener('keydown', e => e.stopPropagation());
+    sel.addEventListener('focus', () => { sel.style.borderColor='#2563eb'; sel.style.background='#fff'; });
+    sel.addEventListener('blur',  () => { sel.style.borderColor='#e5e7eb'; sel.style.background='#fafafa'; });
+    return sel;
+  }
+
+  const tw = document.createElement('div'); tw.append(fLabel('TITRE DU SUJET', true));
+  const titleInp = stInput('ex: Conflit MEP / Structure R+1', selName || ''); tw.append(titleInp); body.append(tw);
+
+  const g1 = document.createElement('div'); g1.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:12px;';
+  const tW=document.createElement('div'); tW.append(fLabel('TYPE')); const tS=stSelect(['Problème','Défaillance','Remarque','Demande'],'Problème'); tW.append(tS); g1.append(tW);
+  const pW=document.createElement('div'); pW.append(fLabel('PRIORITÉ')); const pS=stSelect(['Critique','Haute','Normale','Basse'],'Normale'); pW.append(pS); g1.append(pW);
+  body.append(g1);
+
+  const g2 = document.createElement('div'); g2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:12px;';
+  const zW=document.createElement('div'); zW.append(fLabel('ZONE')); const zoneInp=stInput('Zone A, B...'); zW.append(zoneInp); g2.append(zW);
+  const aW=document.createElement('div'); aW.append(fLabel('AUTEUR')); const authInp=stInput(bcf.username||'alice@bim.fr', bcf.username); aW.append(authInp); g2.append(aW);
+  body.append(g2);
+
+  const sW=document.createElement('div'); sW.append(fLabel('STATUT')); const sS=stSelect(['Actif','En attente','Résolu'],'Actif'); sW.append(sS); body.append(sW);
+
+  // Séparateur
+  const sep = document.createElement('div');
+  sep.style.cssText='display:flex;align-items:center;gap:10px;margin:2px 0;';
+  sep.innerHTML='<div style="flex:1;height:1px;background:#e5e7eb;"></div><span style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Premier message</span><div style="flex:1;height:1px;background:#e5e7eb;"></div>';
+  body.append(sep);
+
+  const mW=document.createElement('div'); mW.append(fLabel('MESSAGE INITIAL'));
+  const msgTA=document.createElement('textarea');
+  msgTA.style.cssText='width:100%;padding:10px 14px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:13px;outline:none;font-family:inherit;resize:vertical;min-height:72px;background:#fafafa;color:#111;';
+  msgTA.placeholder='Décrivez le problème... (optionnel)';
+  msgTA.addEventListener('keydown', e => e.stopPropagation());
+  msgTA.addEventListener('focus', () => { msgTA.style.borderColor='#2563eb'; msgTA.style.background='#fff'; });
+  msgTA.addEventListener('blur',  () => { msgTA.style.borderColor='#e5e7eb'; msgTA.style.background='#fafafa'; });
+  mW.append(msgTA); body.append(mW);
+  dialog.append(body);
+
+  // Footer
+  const foot = document.createElement('div');
+  foot.style.cssText='padding:14px 24px 18px;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;border-top:1px solid #f0f0f0;background:#fafafa;';
+  const cancelBtn2 = document.createElement('button');
+  cancelBtn2.style.cssText='padding:10px 20px;border-radius:10px;border:1.5px solid #e5e7eb;background:#fff;font-size:13px;font-family:inherit;color:#555;cursor:pointer;';
+  cancelBtn2.textContent='Annuler';
+  cancelBtn2.addEventListener('click', () => overlay.remove());
+
+  const createBtn = document.createElement('button');
+  createBtn.style.cssText='padding:10px 22px;border-radius:10px;border:none;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35);display:flex;align-items:center;gap:8px;';
+  createBtn.innerHTML='Créer le sujet <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" width="13" height="13"><polyline points="9 18 15 12 9 6"/></svg>';
+  createBtn.addEventListener('click', () => {
+    if (!titleInp.value.trim()) { titleInp.style.borderColor='#ef4444'; titleInp.focus(); return; }
+    overlay.remove();
+    bcfAddSubject({
+      title:          titleInp.value.trim(),
+      zone:           zoneInp.value.trim(),
+      author:         authInp.value.trim(),
+      type:           tS.value,
+      priority:       pS.value,
+      status:         sS.value,
+      initialMessage: msgTA.value.trim(),
+      expressId,
+    });
+  });
+
+  overlay.addEventListener('keydown', e => { if (e.key==='Escape') overlay.remove(); });
+  foot.append(cancelBtn2, createBtn);
+  dialog.append(foot);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  setTimeout(() => titleInp.focus(), 60);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 21. BCF — PANEL OPEN / CLOSE
+// ══════════════════════════════════════════════════════════════
+const panel    = document.getElementById('bcf-panel');
+const toggleBtn = document.getElementById('bcf-toggle-btn');
+
+function openPanel() {
+  bcf.panelOpen = true;
+  panel.style.display = 'flex';
+  requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('open')));
+  toggleBtn.classList.add('active');
+  renderSubjectList();
+  renderChatHeader();
+  renderMessages();
+  renderReplyBar();
+  renderUserFooter();
+  setTimeout(() => { const inp = document.getElementById('bcf-compose-input'); if (inp && bcf.activeId) inp.focus(); }, 80);
+}
+
+function closePanel() {
+  bcf.panelOpen = false;
+  panel.classList.remove('open');
+  toggleBtn.classList.remove('active');
+  hideFocusLabel();
+  setTimeout(() => { if (!bcf.panelOpen) panel.style.display = 'none'; }, 400);
+}
+
+function togglePanel() {
+  bcf.panelOpen ? closePanel() : openPanel();
+}
+
+// ══════════════════════════════════════════════════════════════
+// 22. BCF — POLLING (sync multi-onglets)
+// ══════════════════════════════════════════════════════════════
+function startPolling() {
+  bcf.pollTimer = setInterval(() => {
+    bcf.subjects = loadSubjects();
+    bcf.subjects.forEach(s => { bcf.messages[s.id] = loadMsgs(s.id); });
+    updateBtnCount();
+    if (bcf.panelOpen) {
+      renderSubjectList();
+      if (bcf.activeId) {
+        renderChatHeader();
+        const ml = document.getElementById('bcf-msg-list');
+        const atBottom = ml && (ml.scrollHeight - ml.scrollTop - ml.clientHeight < 80);
+        if (atBottom) renderMessages();
+      }
+    }
+  }, 4000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 23. INITIALISATION
+// ══════════════════════════════════════════════════════════════
+function init() {
+  // Charge les données BCF
+  bcf.subjects  = loadSubjects();
+  bcf.subjects.forEach(s => { bcf.messages[s.id] = loadMsgs(s.id); });
+  bcf.username  = getUsername();
+  updateBtnCount();
+
+  // ── Event listeners panel ─────────────────────────────────
+  toggleBtn.addEventListener('click', togglePanel);
+  document.getElementById('bcf-close-btn').addEventListener('click', closePanel);
+  document.getElementById('bcf-new-btn').addEventListener('click', openNewSubjectDialog);
+
+  // Recherche
+  const searchInp = document.getElementById('bcf-search-inp');
+  searchInp.addEventListener('keydown', e => e.stopPropagation());
+  searchInp.addEventListener('input', e => {
+    bcf.search = e.target.value.toLowerCase();
+    renderSubjectList();
+  });
+
+  // Compose
+  const composeInp  = document.getElementById('bcf-compose-input');
+  const composeWrap = document.getElementById('bcf-compose-inner');
+  const sendBtn     = document.getElementById('bcf-send-btn');
+
+  composeInp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); bcfSendMessage(); }
+  });
+  composeInp.addEventListener('focus', () => composeWrap.classList.add('focused'));
+  composeInp.addEventListener('blur',  () => composeWrap.classList.remove('focused'));
+  composeInp.addEventListener('input', () => {
+    composeInp.style.height = 'auto';
+    composeInp.style.height = Math.min(composeInp.scrollHeight, 100) + 'px';
+    const has = composeInp.value.trim().length > 0;
+    sendBtn.style.background = has ? '#2563eb' : '#e5e7eb';
+    const svg = sendBtn.querySelector('svg');
+    if (svg) svg.style.stroke = has ? '#fff' : '#aaa';
+  });
+  sendBtn.addEventListener('click', bcfSendMessage);
+
+  // Fermer avec Echap
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && bcf.panelOpen) closePanel();
+  });
+
+  // Polling
+  startPolling();
+}
+
+init();
+
+/* ══════════════════════════════════════════════════════════════
+   INTÉGRATION IFC.JS / WEB-IFC (pour vrais modèles IFC)
+   Pour charger de vrais fichiers .ifc, intégrer :
+
+   import { IFCLoader } from 'web-ifc-three';
+   const ifcLoader = new IFCLoader();
+   await ifcLoader.ifcManager.setWasmPath('../wasm/');
+   ifcLoader.load('./model.ifc', model => {
+     model.traverse(child => {
+       if (child.isMesh) {
+         addBimObject(child.geometry, child.material, [0,0,0],
+           child.name, child.userData?.expressID);
+       }
+     });
+   });
+   ══════════════════════════════════════════════════════════════ */
+</script>
+</body>
+</html>

@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IFC.js — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .date-label {
+      font-size: 12px;
+      color: #4a3f35;
+      font-family: 'DM Sans', sans-serif;
+      white-space: nowrap;
+    }
+
+    /* ── Auteur badge ── */
+    .author-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-family: 'DM Sans', sans-serif;
+      color: #6b5c4e;
+      background: #f5efe9;
+      border: 1px solid #e2d5c8;
+      border-radius: 20px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .author-badge svg { flex-shrink: 0; opacity: .7; }
+
+    .author-modified {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-family: 'DM Sans', sans-serif;
+      color: #7a6a5a;
+      margin-top: 3px;
+    }
+    .author-modified svg { opacity: .6; }
+
+    .bcf-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar">
+
+    <div class="logo">
+      <div class="logo-icon">I</div>
+      <div>
+        <div class="logo-name">IFC.js</div>
+        <div class="logo-sub">Crash Course</div>
+      </div>
+    </div>
+
+    <div class="nav-label">Navigation</div>
+
+    <button class="nav-item" id="nav-dashboard" onclick="showPage('dashboard')">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="currentColor">
+        <rect x="1" y="1" width="5.5" height="5.5" rx="1"/>
+        <rect x="8.5" y="1" width="5.5" height="5.5" rx="1"/>
+        <rect x="1" y="8.5" width="5.5" height="5.5" rx="1"/>
+        <rect x="8.5" y="8.5" width="5.5" height="5.5" rx="1"/>
+      </svg>
+      Dashboard
+    </button>
+
+    <button class="nav-item">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M7.5 1.5L13 5v5l-5.5 3.5L2 10V5z"/>
+      </svg>
+      IFC Viewer
+    </button>
+
+    <button class="nav-item" id="nav-users" onclick="showPage('users')">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="5.5" cy="4.5" r="2.5"/>
+        <path d="M1 14c0-2.5 2-4.5 4.5-4.5S10 11.5 10 14"/>
+        <path d="M10.5 2.5a2.5 2.5 0 0 1 0 4"/>
+        <path d="M13 14c0-2-1.2-3.6-3-4.2"/>
+      </svg>
+      Liste des utilisateurs
+    </button>
+
+    <button class="nav-item" id="nav-Historique" onclick="showPage('Historique')">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+      Historique
+    </button>
+
+    <button class="nav-item" id="nav-profil" onclick="showPage('profil')">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="7.5" cy="5" r="2.5"/>
+        <path d="M2 14c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/>
+      </svg>
+      Profil
+    </button>
+
+  </aside>
+
+  <!-- ══ PAGE DASHBOARD ══ -->
+  <main class="page active" id="page-dashboard">
+
+    <div class="topbar">
+      <div>
+        <div class="page-title">IFC.js Crash Course</div>
+        <div class="page-desc">IFC.js est la bibliothèque open source de référence pour développer des visionneuses IFC natives sur le web.</div>
+      </div>
+      <div class="avatar" id="avatar-initials">JD</div>
+    </div>
+
+    <div class="grid">
+
+      <div class="tile featured">
+        <div class="tile-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="1.6">
+            <path d="M2 17V9l9-6 9 6v8H2z"/>
+            <path d="M8 17v-5h6v5"/>
+          </svg>
+        </div>
+        <div class="tile-num">01</div>
+        <div class="tile-name">Welcome</div>
+        <div class="tile-desc">Introduction et prise en main de la librairie IFC.js</div>
+        <div class="tile-bottom">
+          <span class="tile-tag">Démarrer</span>
+          <div class="tile-arrow">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="white" stroke-width="1.8">
+              <path d="M2 6.5h9M7 2.5l4 4-4 4"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile" id="tile-viewer">
+        <div class="tile-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#8C3D3D" stroke-width="1.6">
+            <path d="M11 2l8 4.5v9L11 20l-8-4.5v-9z"/>
+            <path d="M11 2v18M3 6.5l8 4.5 8-4.5"/>
+          </svg>
+        </div>
+        <div class="tile-num">24</div>
+        <div class="tile-name">IFC Viewer</div>
+        <div class="tile-desc">Visualisation 3D de modèles IFC en temps réel</div>
+        <div class="tile-bottom">
+          <span class="tile-tag" id="tag-viewer">Actif</span>
+          <div class="tile-arrow" id="arrow-viewer" onclick="goViewer()" style="cursor:pointer;">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="#A8866A" stroke-width="1.8">
+              <path d="M2 6.5h9M7 2.5l4 4-4 4"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile">
+        <div class="tile-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#A8866A" stroke-width="1.6">
+            <rect x="2" y="2" width="18" height="18" rx="4"/>
+            <path d="M7 11l3 3 5-5"/>
+          </svg>
+        </div>
+        <div class="tile-num">1,842</div>
+        <div class="tile-name">QC Work</div>
+        <div class="tile-desc">Contrôle qualité et vérification des éléments BIM</div>
+        <div class="tile-bottom">
+          <span class="tile-tag">Bêta</span>
+          <div class="tile-arrow">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="#A8866A" stroke-width="1.8">
+              <path d="M2 6.5h9M7 2.5l4 4-4 4"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile">
+        <div class="tile-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#A8866A" stroke-width="1.6">
+            <path d="M11 2C7.7 2 5 4.7 5 8c0 4.7 6 12 6 12s6-7.3 6-12c0-3.3-2.7-6-6-6z"/>
+            <circle cx="11" cy="8" r="2.2"/>
+          </svg>
+        </div>
+        <div class="tile-num">7</div>
+        <div class="tile-name">3D GIS</div>
+        <div class="tile-desc">Cartographie géospatiale et intégration SIG 3D</div>
+        <div class="tile-bottom">
+          <span class="tile-tag">Nouveau</span>
+          <div class="tile-arrow">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="#A8866A" stroke-width="1.8">
+              <path d="M2 6.5h9M7 2.5l4 4-4 4"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ══ PAGE LISTE DES UTILISATEURS ══ -->
+  <main class="page" id="page-users">
+
+    <div class="topbar">
+      <div>
+        <div class="page-title">Liste des utilisateurs</div>
+        <div class="page-desc">Gestion des rôles et des accès — réservé à l'administrateur.</div>
+      </div>
+      <div class="avatar" id="avatar-users">JD</div>
+    </div>
+
+    <div class="users-wrap">
+      <div class="users-card">
+        <div class="users-header">
+          <span class="users-title">Tous les utilisateurs</span>
+          <span class="users-count" id="users-count">— utilisateurs</span>
+        </div>
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>Utilisateur</th>
+              <th>Rôle actuel</th>
+              <th>Inscription</th>
+              <th>Modifier le rôle</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="user-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ══ PAGE PROFIL ══ -->
+  <main class="page" id="page-profil">
+    <div class="profil-wrap">
+      <div class="profil-card">
+
+        <div class="profil-avatar" id="profil-avatar">?</div>
+        <div class="profil-name"  id="profil-name">—</div>
+        <div class="profil-email" id="profil-email">—</div>
+        <div class="profil-divider"></div>
+
+        <div class="profil-info-row">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A08672" stroke-width="1.4">
+            <circle cx="8" cy="5.5" r="2.5"/>
+            <path d="M2 14c0-3 2.5-5 6-5s6 2 6 5"/>
+          </svg>
+          <div>
+            <div class="profil-info-label">Nom complet</div>
+            <div class="profil-info-val" id="profil-info-nom">—</div>
+          </div>
+        </div>
+
+        <div class="profil-info-row">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A08672" stroke-width="1.4">
+            <rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/>
+            <path d="M1.5 5.5l6.5 4 6.5-4"/>
+          </svg>
+          <div>
+            <div class="profil-info-label">Adresse e-mail</div>
+            <div class="profil-info-val" id="profil-info-email">—</div>
+          </div>
+        </div>
+
+        <div class="profil-badge">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="#3B6D11" stroke-width="1.5">
+            <path d="M2 6.5l3 3 6-6"/>
+            <circle cx="6.5" cy="6.5" r="6"/>
+          </svg>
+          Compte actif
+        </div>
+
+        <button class="btn-retour" onclick="window.location.href='index.html'">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M9 2L4 7l5 5"/>
+          </svg>
+          Retour au formulaire
+        </button>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ══ PAGE HISTORIQUE ══ -->
+  <main class="page" id="page-Historique">
+    <div class="topbar">
+      <div>
+        <div class="page-title">Historique des activités</div>
+        <div class="page-desc">Journal des actions effectuées sur la plateforme.</div>
+      </div>
+      <div class="avatar" id="avatar-historique">JD</div>
+    </div>
+
+    <div class="users-wrap">
+      <div class="users-card">
+        <div class="users-header">
+          <span class="users-title">Journal d'activité</span>
+          <span class="users-count" id="log-count">— entrées</span>
+        </div>
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>Utilisateur</th>
+              <th>Action</th>
+              <th>Cible</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="log-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- ══ TOAST ══ -->
+  <div class="toast-users" id="toast-users"></div>
+
+  <script>
+    const API_BASE   = 'http://localhost:3000';
+    const token      = sessionStorage.getItem('viewer_token');
+    const isLoggedIn = !!token;
+    const user       = JSON.parse(sessionStorage.getItem('current_user') || 'null') ?? {};
+    const isAdmin    = user?.role === 'admin';
+
+    /* ── Initiales ── */
+    function getInitials(nom) {
+      if (!nom) return 'JD';
+      const parts = nom.trim().split(' ');
+      return parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : parts[0].slice(0, 2).toUpperCase();
+    }
+
+    const initials = getInitials(user.nom);
+    document.getElementById('avatar-initials').textContent   = initials;
+    document.getElementById('avatar-users').textContent      = initials;
+    document.getElementById('avatar-historique').textContent = initials;
+
+    /* ── Profil ── */
+    document.getElementById('profil-avatar').textContent     = initials;
+    document.getElementById('profil-name').textContent       = user.nom   || 'Utilisateur';
+    document.getElementById('profil-email').textContent      = user.email || '—';
+    document.getElementById('profil-info-nom').textContent   = user.nom   || '—';
+    document.getElementById('profil-info-email').textContent = user.email || '—';
+
+    /* ── Tuile IFC Viewer ── */
+    if (isLoggedIn) {
+      const arrow = document.getElementById('arrow-viewer');
+      const tag   = document.getElementById('tag-viewer');
+      arrow.style.background = '#8C3D3D';
+      arrow.querySelector('svg').setAttribute('stroke', 'white');
+      tag.textContent = 'Connecté ✓';
+      tag.style.cssText = 'background:#EAF3DE;color:#3B6D11;border:1px solid #C0DD97;';
+      document.getElementById('tile-viewer').style.cursor = 'pointer';
+      document.getElementById('tile-viewer').addEventListener('click', goViewer);
+    }
+    function goViewer() {
+      window.location.href = isLoggedIn ? 'viewer.html' : 'index.html';
+    }
+
+    /* ══ NAVIGATION ══ */
+    function showPage(name) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById('page-' + name).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      const btn = document.getElementById('nav-' + name);
+      if (btn) btn.classList.add('active');
+
+      if (name === 'users') {
+        if (isAdmin) {
+          loadUsers();
+        } else {
+          document.getElementById('user-table-body').innerHTML =
+            `<tr><td colspan="5" style="text-align:center;padding:24px;color:#7a6a5a;font-size:13px;">
+              Accès réservé à l'administrateur.
+             </td></tr>`;
+        }
+      }
+
+      if (name === 'Historique') loadActivityLog();
+    }
+    document.getElementById('nav-dashboard').classList.add('active');
+
+    /* ══ TOAST ══ */
+    function showToast(msg) {
+      const t = document.getElementById('toast-users');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    /* ══ FORMAT DATE ══ */
+    function formatDate(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleString('fr-FR', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    /* ══ INITIALES ══ */
+    function getInitialsFrom(nom) {
+      if (!nom) return '?';
+      const parts = nom.trim().split(' ');
+      return parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : parts[0].slice(0, 2).toUpperCase();
+    }
+
+    /* ══ HELPERS AUTEUR ══
+     * Génère le badge HTML "Créé par" ou "Commentaire par"
+     * avec l'email et le nom de l'auteur.
+     */
+    function authorBadge(label, email, nom) {
+      const display = nom || email || 'Inconnu';
+      const title   = email ? `title="${email}"` : '';
+      return `
+        <span class="author-badge" ${title}>
+          <svg width="10" height="10" viewBox="0 0 16 16" fill="none"
+               stroke="currentColor" stroke-width="1.6">
+            <circle cx="8" cy="5.5" r="2.5"/>
+            <path d="M2 14c0-3 2.5-5 6-5s6 2 6 5"/>
+          </svg>
+          ${label} : ${display}
+        </span>`;
+    }
+
+    function modifiedBadge(email, nom, date) {
+      if (!email && !nom) return '';
+      const display = nom || email || 'Inconnu';
+      return `
+        <span class="author-modified">
+          <svg width="10" height="10" viewBox="0 0 16 16" fill="none"
+               stroke="currentColor" stroke-width="1.4">
+            <path d="M11 2l3 3-9 9H2v-3L11 2z"/>
+          </svg>
+          Modifié par : ${display}${date ? ' · ' + formatDate(date) : ''}
+        </span>`;
+    }
+
+    /* ══ LOAD USERS ══ */
+    async function loadUsers() {
+      try {
+        const res = await fetch(`${API_BASE}/api/users`, {
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+        });
+        if (!res.ok) {
+          if (res.status === 401) {
+            showToast('Session expirée. Veuillez vous reconnecter.');
+            setTimeout(() => window.location.href = 'index.html', 2000);
+            return;
+          }
+          if (res.status === 403) { showToast('Accès refusé — droits insuffisants.'); return; }
+          showToast(`Erreur serveur (${res.status})`);
+          return;
+        }
+        const data = await res.json();
+        if (!data.success) { showToast('Erreur : ' + data.message); return; }
+        renderUsers(data.users);
+      } catch (err) {
+        showToast('Serveur inaccessible — vérifiez que le backend tourne.');
+        console.error('[loadUsers]', err);
+      }
+    }
+
+    /* ══ RENDER USERS ══ */
+    function renderUsers(list) {
+      const tbody = document.getElementById('user-table-body');
+      document.getElementById('users-count').textContent =
+        list.length + ' utilisateur' + (list.length > 1 ? 's' : '');
+      tbody.innerHTML = '';
+
+      list.forEach(u => {
+        const isUserAdmin = u.role === 'admin';
+        const tr = document.createElement('tr');
+        if (isUserAdmin) tr.classList.add('is-admin');
+
+        const roleCell = isUserAdmin
+          ? `<span class="lock-label">
+               <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2.5">
+                 <rect x="3" y="11" width="18" height="11" rx="2"/>
+                 <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+               </svg>
+               Admin
+             </span>`
+          : `<select class="role-select" data-id="${u.id}">
+               <option value="ouvrier"        ${u.role === 'ouvrier'        ? 'selected' : ''}>Ouvrier</option>
+               <option value="designer"       ${u.role === 'designer'       ? 'selected' : ''}>Designer</option>
+               <option value="Chef de projet" ${u.role === 'Chef de projet' ? 'selected' : ''}>Chef de projet</option>
+             </select>`;
+
+        const actionCell = isUserAdmin
+          ? ''
+          : `<button class="save-btn" data-id="${u.id}" data-nom="${u.nom}">Enregistrer</button>`;
+
+        tr.innerHTML = `
+          <td>
+            <div class="user-cell">
+              <div class="user-init">${getInitialsFrom(u.nom)}</div>
+              <div>
+                <div class="user-name">${u.nom}</div>
+                <div class="user-email">${u.email}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge ${u.role}">${u.role}</span></td>
+          <td><span class="date-label">${formatDate(u.created_at)}</span></td>
+          <td>${roleCell}</td>
+          <td>${actionCell}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      /* ── Bouton Enregistrer ── */
+      tbody.querySelectorAll('.save-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const userId  = parseInt(btn.dataset.id);
+          const nom     = btn.dataset.nom;
+          const select  = tbody.querySelector(`.role-select[data-id="${userId}"]`);
+          const newRole = select.value;
+
+          btn.textContent = '…';
+          btn.disabled = true;
+
+          try {
+            const res = await fetch(`${API_BASE}/api/users/change-role`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+              body: JSON.stringify({ userId, newRole, adminId: user.id })
+            });
+
+            if (!res.ok) {
+              showToast(`Erreur serveur (${res.status})`);
+              btn.textContent = 'Enregistrer';
+              btn.disabled = false;
+              return;
+            }
+
+            const data = await res.json();
+            if (data.success) {
+              showToast(`Rôle mis à jour → ${newRole}`);
+              await logActivity('Changement de rôle', `${nom} → ${newRole}`);
+              loadUsers();
+            } else {
+              showToast('Erreur : ' + data.message);
+              btn.textContent = 'Enregistrer';
+              btn.disabled = false;
+            }
+          } catch (err) {
+            showToast('Erreur réseau — vérifiez la connexion au serveur.');
+            console.error('[change-role]', err);
+            btn.textContent = 'Enregistrer';
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+
+    /* ══ LOG ACTIVITY ══ */
+    async function logActivity(action, target) {
+      try {
+        await fetch(`${API_BASE}/api/activity-log`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            userName:  user.nom   || 'Inconnu',
+            userEmail: user.email || '',
+            action,
+            target
+          })
+        });
+      } catch (err) {
+        console.warn('[logActivity]', err);
+      }
+    }
+
+    /* ══ LOAD ACTIVITY LOG ══ */
+    async function loadActivityLog() {
+      try {
+        const res = await fetch(`${API_BASE}/api/activity-log`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (!data.success) { showToast('Erreur chargement historique.'); return; }
+
+        const tbody = document.getElementById('log-table-body');
+        document.getElementById('log-count').textContent =
+          data.logs.length + ' entrée' + (data.logs.length > 1 ? 's' : '');
+        tbody.innerHTML = '';
+
+        if (data.logs.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="4" style="text-align:center;padding:24px;color:#7a6a5a;font-size:13px;">
+                Aucune activité enregistrée.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        data.logs.forEach(log => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>
+              <div class="user-name">${log.user_name  || '—'}</div>
+              <div class="user-email">${log.user_email || '—'}</div>
+            </td>
+            <td>${log.action || '—'}</td>
+            <td>${log.target || '—'}</td>
+            <td><span class="date-label">${formatDate(log.created_at)}</span></td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+      } catch (err) {
+        showToast('Serveur inaccessible.');
+        console.error('[loadActivityLog]', err);
+      }
+    }
+
+    /* ══ RENDER BCF SUBJECTS (utilisé par viewer.html via postMessage ou appel direct) ══
+     * Appelé depuis le viewer pour afficher les sujets BCF avec auteur.
+     * Usage : renderBcfSubjects(subjects) où subjects est un tableau de bcf_subjects.
+     */
+    window.renderBcfSubjects = function(subjects, containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      subjects.forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'bcf-subject-card';
+        card.innerHTML = `
+          <div class="bcf-title">${s.title || 'Sans titre'}</div>
+          <div class="bcf-meta">
+            ${authorBadge('Créé par', s.author_email, s.author_name)}
+            ${modifiedBadge(s.last_modified_email, s.last_modified_name, s.last_modified_at)}
+            <span class="date-label">${formatDate(s.created_at)}</span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    };
+
+    /* ══ RENDER BCF MESSAGES (commentaires) ══
+     * Usage : renderBcfMessages(messages) où messages est un tableau de bcf_messages.
+     */
+    window.renderBcfMessages = function(messages, containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      messages.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'bcf-message-item';
+        item.innerHTML = `
+          <div class="bcf-meta">
+            ${authorBadge('Commentaire par', m.author_email, m.author_name)}
+            <span class="date-label">${formatDate(m.created_at)}</span>
+          </div>
+          <div class="bcf-text">${m.text || ''}</div>
+        `;
+        container.appendChild(item);
+      });
+    };
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <link rel="icon" type="image/png" href="./favicon.ico" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" type="text/css" href="./styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IFC.js — Viewer</title>
+  </head>
+  <body>
+
+    <!-- ================================================
+         GARDE D'ACCÈS : redirige vers index.html si le
+         token de session est absent (utilisateur non connecté).
+         Ce script s'exécute AVANT le reste du body.
+    ================================================ -->
+    <script>
+    if (!sessionStorage.getItem("viewer_token")) {
+  window.location.replace("dashboard_final.html");
+}
+    </script>
+
+    <!-- Bouton de déconnexion : efface le token et retourne à l'accueil -->
+    <button
+      class="logout-btn"
+onclick="window.location.href='dashboard_final.html';"
+    >
+      ← Retour
+    </button>
+
+    <!-- Barre latérale gauche : boutons (charger, couper, export...) -->
+    <aside class="side-menu" id="side-menu-left"></aside>
+
+    <!-- Conteneur principal du viewer 3D -->
+    <div id="viewer-container"></div>
+
+    <!-- Overlay de chargement (affiché pendant le parsing du fichier IFC) -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <h1 id="loading-progress" class="loading-progress"></h1>
+    </div>
+
+    <!-- Panel flottant : propriétés IFC au double-clic -->
+    <div id="floating-info" class="floating-info hidden"></div>
+
+    <!-- ================================================
+         PANNEAU DES MESURES SAUVEGARDÉES
+         Persistées dans localStorage, restaurées au rechargement.
+    ================================================ -->
+    <div id="measures-panel" class="measures-panel hidden">
+      <div class="measures-panel-header">
+        <div class="measures-panel-title">
+          <span class="measures-panel-icon">📐</span>
+          <span>Mesures</span>
+          <span id="measures-count" class="measures-badge">0</span>
+        </div>
+        <button id="close-measures-panel" class="measures-close-btn" title="Fermer">×</button>
+      </div>
+
+      <div id="measures-list" class="measures-list">
+        <div class="measures-empty">
+          <span class="measures-empty-icon">📐</span>
+          <p>Aucune mesure enregistrée.</p>
+          <p>Activez l'outil ⬌ puis cliquez sur le modèle.</p>
+        </div>
+      </div>
+
+      <div class="measures-panel-footer">
+        <button id="measures-export-csv" class="measures-footer-btn" title="Exporter en CSV">
+          ↓ CSV
+        </button>
+        <button id="measures-clear-all" class="measures-footer-btn measures-footer-btn--danger"
+                title="Effacer toutes les mesures">
+          🗑 Effacer tout
+        </button>
+      </div>
+    </div>
+
+    <!-- Toast de notification -->
+    <div id="measure-toast" class="measure-toast"></div>
+
+    <!-- ================================================
+         BOÎTE DE DIALOGUE D'ANNOTATION
+         Thème sombre, remplace le prompt() natif.
+    ================================================ -->
+    <div id="annotation-dialog" class="annotation-dialog hidden">
+      <div class="annotation-dialog-inner">
+        <div class="annotation-dialog-header">
+          <span class="annotation-dialog-icon">💬</span>
+          <span class="annotation-dialog-title">Créer un commentaire</span>
+          <button id="annotation-dialog-cancel-x" class="annotation-dialog-close" title="Annuler">×</button>
+        </div>
+        <textarea
+          id="annotation-text-input"
+          class="annotation-dialog-textarea"
+          placeholder="Saisir votre commentaire ici..."
+          rows="3"
+        ></textarea>
+        <div class="annotation-dialog-footer">
+          <button id="annotation-dialog-cancel"  class="annotation-dialog-btn annotation-dialog-btn--cancel">
+            Annuler
+          </button>
+          <button id="annotation-dialog-confirm" class="annotation-dialog-btn annotation-dialog-btn--confirm">
+            ✔ Valider
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Script principal du viewer (module ES) -->
+    <script type="module" src="./build/main.js"></script>
+  </body>
+</html>
