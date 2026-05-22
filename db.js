@@ -1,13 +1,10 @@
 import pkg from "pg";
-const { Client } = pkg;
+const { Pool } = pkg;
 
-// Configuration de la connexion PostgreSQL
-const client = new Client({
-  user: "postgres",
-  host: "localhost",
-  database: "testdb",
-  password: "1234",
-  port: 5432,
-});
+const pool = new Pool(
+  process.env.DATABASE_URL
+    ? { connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } }
+    : { user: "postgres", host: "localhost", database: "testdb", password: "1234", port: 5432 }
+);
 
-export default client;
+export default pool;
